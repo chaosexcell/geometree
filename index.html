@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>한글 조립소</title>
+<style>
+  :root {
+    --bg: #fbfaf5;
+    --bg-soft: #f3f0e7;
+    --panel: #f6f4ec;
+    --line: #d8d4c8;
+    --ink: #1a1a1a;
+    --ink-dim: #555;
+    --ink-mute: #999;
+    --accent: #c97a1f;
+    --danger: #c44545;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #app {
+    display: grid;
+    grid-template-columns: 240px 1fr 260px;
+    grid-template-rows: 50px 1fr 32px;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* HEADER */
+  header {
+    grid-column: 1 / -1;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 16px;
+  }
+  .brand {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .brand .sub {
+    color: var(--ink-mute);
+    font-size: 11px;
+    font-weight: 400;
+    margin-left: 6px;
+  }
+  .toolbar {
+    margin-left: auto;
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .tool-btn {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12px;
+    padding: 6px 10px;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all .12s;
+  }
+  .tool-btn:hover { background: var(--bg-soft); border-color: var(--ink-mute); }
+  .tool-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+  .tool-btn .kbd {
+    font-size: 9px;
+    opacity: .6;
+    margin-left: 4px;
+    padding: 1px 3px;
+    border: 1px solid currentColor;
+    border-radius: 2px;
+  }
+  .tool-btn.primary {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+  .tool-btn.primary:hover {
+    background: #b56b15;
+  }
+  .tool-divider { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+
+  /* LEFT panel */
+  .panel-left, .panel-right {
+    background: var(--panel);
+    overflow-y: auto;
+    padding: 14px;
+  }
+  .panel-left { border-right: 1px solid var(--line); }
+  .panel-right { border-left: 1px solid var(--line); }
+  .panel-title {
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .library {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .lib-card {
+    aspect-ratio: 1;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: all .12s;
+    border-radius: 4px;
+    position: relative;
+  }
+  .lib-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+  }
+  .lib-card.disabled {
+    opacity: 0.35;
+    cursor: wait;
+  }
+  .lib-glyph {
+    font-size: 44px;
+    font-weight: 600;
+    line-height: 1;
+    font-family: "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+  }
+  .lib-num {
+    position: absolute;
+    top: 4px;
+    left: 6px;
+    font-size: 9px;
+    color: var(--ink-mute);
+  }
+  .lib-element {
+    position: absolute;
+    top: 3px;
+    right: 6px;
+    font-size: 11px;
+    color: var(--ink-dim);
+    font-weight: 500;
+  }
+  .lib-spinner {
+    position: absolute;
+    bottom: 4px;
+    right: 6px;
+    width: 8px;
+    height: 8px;
+    border: 1px solid var(--line);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  .lib-card:not(.disabled) .lib-spinner { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .action-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .action-btn {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 11px;
+    padding: 6px;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all .12s;
+  }
+  .action-btn:hover { background: var(--bg-soft); border-color: var(--ink-mute); }
+  .action-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+  .action-btn.danger:hover { color: var(--danger); border-color: var(--danger); }
+
+  .hint {
+    margin-top: 14px;
+    padding: 10px;
+    background: var(--bg-soft);
+    border-left: 2px solid var(--accent);
+    font-size: 11px;
+    line-height: 1.55;
+    color: var(--ink-dim);
+  }
+  .hint b { color: var(--ink); }
+
+  /* CANVAS */
+  .canvas-wrap {
+    position: relative;
+    background: var(--bg);
+    overflow: hidden;
+  }
+  #canvas { display: block; width: 100%; height: 100%; }
+
+  .loading {
+    position: absolute; inset: 0;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    z-index: 100;
+    transition: opacity .3s;
+  }
+  .loading.hidden { opacity: 0; pointer-events: none; }
+  .loading-ring {
+    width: 28px; height: 28px;
+    border: 2px solid var(--line);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  .loading-text {
+    font-size: 12px;
+    color: var(--ink-dim);
+  }
+  .loading-progress {
+    font-size: 10px;
+    color: var(--ink-mute);
+  }
+
+  /* RIGHT inspector */
+  .obj-list {
+    margin-bottom: 14px;
+    max-height: 30vh;
+    overflow-y: auto;
+  }
+  .obj-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    cursor: pointer;
+    margin-bottom: 3px;
+    font-size: 12px;
+  }
+  .obj-item:hover { border-color: var(--ink-mute); }
+  .obj-item.selected { background: #fff7eb; border-color: var(--accent); }
+  .obj-item .obj-glyph { font-size: 16px; font-weight: 600; width: 18px; text-align: center; }
+  .obj-item .obj-id { flex: 1; font-size: 10px; color: var(--ink-mute); }
+  .obj-item .obj-del {
+    background: none; border: none; color: var(--ink-mute);
+    cursor: pointer; padding: 2px 4px; font-size: 12px;
+    opacity: 0;
+  }
+  .obj-item:hover .obj-del { opacity: 1; }
+  .obj-item .obj-del:hover { color: var(--danger); }
+  .empty-list {
+    text-align: center; padding: 14px; font-size: 11px;
+    color: var(--ink-mute); border: 1px dashed var(--line); border-radius: 3px;
+  }
+
+  .insp-section { margin-bottom: 14px; }
+  .insp-label {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin-bottom: 5px;
+  }
+  .insp-row {
+    display: grid;
+    grid-template-columns: 18px 1fr 18px 1fr;
+    gap: 5px;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .insp-row.single { grid-template-columns: 18px 1fr; }
+  .axis { font-size: 11px; font-weight: 700; text-align: center; }
+  .axis.x { color: #d44; }
+  .axis.y { color: #4a4; }
+  .axis.z { color: #46c; }
+  .insp-input {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 11px;
+    padding: 3px 5px;
+    width: 100%;
+    border-radius: 2px;
+    outline: none;
+  }
+  .insp-input:focus { border-color: var(--accent); }
+
+  /* Rotation block */
+  .rotate-block { background: var(--bg); border: 1px solid var(--line); padding: 8px; border-radius: 3px; }
+  .rotate-row {
+    display: grid;
+    grid-template-columns: 16px 1fr 50px;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .rotate-row:last-child { margin-bottom: 0; }
+  .rotate-slider {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 3px; background: var(--line);
+    outline: none; cursor: pointer; border-radius: 2px;
+  }
+  .rotate-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 12px; height: 12px;
+    background: var(--accent); border-radius: 50%; cursor: pointer;
+  }
+  .rotate-slider::-moz-range-thumb {
+    width: 12px; height: 12px;
+    background: var(--accent); border-radius: 50%; cursor: pointer; border: none;
+  }
+  .rotate-value {
+    background: var(--bg); border: 1px solid var(--line);
+    font-family: inherit; font-size: 10px; padding: 2px 4px;
+    width: 100%; text-align: center; outline: none; border-radius: 2px;
+  }
+  .quick-rot {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    margin-top: 6px;
+  }
+  .quick-rot-btn {
+    background: var(--bg); border: 1px solid var(--line);
+    font-family: inherit; font-size: 10px; padding: 4px 2px;
+    cursor: pointer; border-radius: 2px;
+  }
+  .quick-rot-btn:hover { background: var(--bg-soft); border-color: var(--accent); }
+
+  .color-row {
+    display: flex; gap: 5px; flex-wrap: wrap;
+  }
+  .color-swatch {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+  }
+  .color-swatch:hover { transform: scale(1.1); }
+  .color-swatch.active { border-color: var(--ink); }
+
+  /* FOOTER */
+  footer {
+    grid-column: 1 / -1;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 14px;
+    font-size: 10px;
+    color: var(--ink-mute);
+  }
+  .stat b { color: var(--ink); font-weight: 600; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 50px; left: 50%;
+    transform: translateX(-50%) translateY(15px);
+    background: var(--ink); color: var(--bg);
+    padding: 8px 16px; border-radius: 3px;
+    font-size: 11px;
+    opacity: 0;
+    transition: all .25s;
+    pointer-events: none;
+    z-index: 999;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--ink-mute); }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <div class="brand">한글 조립소<span class="sub">Hangul Assembler</span></div>
+    <div class="toolbar">
+      <button class="tool-btn active" data-mode="translate">이동 <span class="kbd">W</span></button>
+      <button class="tool-btn" data-mode="rotate">회전 <span class="kbd">E</span></button>
+      <button class="tool-btn" data-mode="scale">크기 <span class="kbd">R</span></button>
+      <div class="tool-divider"></div>
+      <button class="tool-btn" id="btn-rot-y-cw">↻Y+90</button>
+      <button class="tool-btn" id="btn-rot-y-ccw">↺Y-90</button>
+      <div class="tool-divider"></div>
+      <button class="tool-btn" id="btn-duplicate">복제 <span class="kbd">⌘D</span></button>
+      <button class="tool-btn" id="btn-delete">삭제 <span class="kbd">Del</span></button>
+      <div class="tool-divider"></div>
+      <button class="tool-btn" id="btn-snap">스냅 <span class="kbd">G</span></button>
+      <button class="tool-btn" id="btn-clear">전체삭제</button>
+      <button class="tool-btn primary" id="btn-export">OBJ 내보내기</button>
+    </div>
+  </header>
+
+  <aside class="panel-left">
+    <div class="panel-title">자모 라이브러리</div>
+    <div class="library" id="library"></div>
+
+    <div class="panel-title">카메라</div>
+    <div class="action-grid">
+      <button class="action-btn" id="cam-front">정면</button>
+      <button class="action-btn" id="cam-top">평면도</button>
+      <button class="action-btn" id="cam-side">측면</button>
+      <button class="action-btn" id="cam-iso">아이소</button>
+      <button class="action-btn" id="cam-below">아래에서</button>
+      <button class="action-btn" id="cam-fit">전체보기</button>
+    </div>
+
+    <div class="hint">
+      <b>오행 색상</b><br>
+      ㄱ <span style="color:#2da14a">木 녹</span> ·
+      ㅏ <span style="color:#d8332b">火 적</span> ·
+      + <span style="color:#c19a0c">土 황</span><br>
+      ㅅ 金 백 ·
+      ㅣ 水 흑<br><br>
+      <b>사용법</b><br>
+      ① 자모 클릭해 추가 (오행색 자동)<br>
+      ② Shift+클릭 다중 선택<br>
+      ③ W/E/R로 모드 전환<br>
+      ④ [ ] 키로 Y축 ±90° 회전<br>
+      ⑤ 우측에서 색·각도 조정
+    </div>
+  </aside>
+
+  <div class="canvas-wrap">
+    <canvas id="canvas"></canvas>
+    <div class="loading" id="loading">
+      <div class="loading-ring"></div>
+      <div class="loading-text" id="loading-text">시작하는 중…</div>
+      <div class="loading-progress" id="loading-progress"></div>
+    </div>
+  </div>
+
+  <aside class="panel-right">
+    <div class="panel-title">씬 구성</div>
+    <div class="obj-list" id="obj-list">
+      <div class="empty-list">자모를 추가하세요</div>
+    </div>
+
+    <div id="inspector" style="display:none;">
+      <div class="panel-title">속성</div>
+
+      <div class="insp-section">
+        <div class="insp-label">위치</div>
+        <div class="insp-row">
+          <div class="axis x">X</div>
+          <input class="insp-input" data-prop="px" type="number" step="0.5" />
+          <div class="axis y">Y</div>
+          <input class="insp-input" data-prop="py" type="number" step="0.5" />
+        </div>
+        <div class="insp-row single">
+          <div class="axis z">Z</div>
+          <input class="insp-input" data-prop="pz" type="number" step="0.5" />
+        </div>
+      </div>
+
+      <div class="insp-section">
+        <div class="insp-label">회전 (°)</div>
+        <div class="rotate-block">
+          <div class="rotate-row">
+            <div class="axis x">X</div>
+            <input class="rotate-slider" data-axis="x" type="range" min="-180" max="180" step="1" value="0" />
+            <input class="rotate-value" data-axis="x" type="number" step="5" value="0" />
+          </div>
+          <div class="rotate-row">
+            <div class="axis y">Y</div>
+            <input class="rotate-slider" data-axis="y" type="range" min="-180" max="180" step="1" value="0" />
+            <input class="rotate-value" data-axis="y" type="number" step="5" value="0" />
+          </div>
+          <div class="rotate-row">
+            <div class="axis z">Z</div>
+            <input class="rotate-slider" data-axis="z" type="range" min="-180" max="180" step="1" value="0" />
+            <input class="rotate-value" data-axis="z" type="number" step="5" value="0" />
+          </div>
+        </div>
+        <div class="quick-rot">
+          <button class="quick-rot-btn" data-quick="x,90">X+90</button>
+          <button class="quick-rot-btn" data-quick="y,90">Y+90</button>
+          <button class="quick-rot-btn" data-quick="z,90">Z+90</button>
+          <button class="quick-rot-btn" data-quick="x,-90">X-90</button>
+          <button class="quick-rot-btn" data-quick="y,-90">Y-90</button>
+          <button class="quick-rot-btn" data-quick="z,-90">Z-90</button>
+        </div>
+      </div>
+
+      <div class="insp-section">
+        <div class="insp-label">크기</div>
+        <div class="insp-row single">
+          <div class="axis">∎</div>
+          <input class="insp-input" data-prop="su" type="number" step="0.1" min="0.1" />
+        </div>
+      </div>
+
+      <div class="insp-section">
+        <div class="insp-label">색상 · 오행</div>
+        <div class="color-row" id="color-row">
+          <div class="color-swatch" data-color="#2da14a" title="木 (목/녹색)" style="background:#2da14a"></div>
+          <div class="color-swatch" data-color="#d8332b" title="火 (화/적색)" style="background:#d8332b"></div>
+          <div class="color-swatch" data-color="#e8c41f" title="土 (토/황색)" style="background:#e8c41f"></div>
+          <div class="color-swatch" data-color="#f5efe0" title="金 (금/백색)" style="background:#f5efe0;border:1px solid #ccc"></div>
+          <div class="color-swatch" data-color="#1a1a1a" title="水 (수/흑색)" style="background:#1a1a1a"></div>
+        </div>
+        <div class="insp-label" style="margin-top:8px;">기타 색상</div>
+        <div class="color-row">
+          <div class="color-swatch" data-color="#e8d9b0" style="background:#e8d9b0"></div>
+          <div class="color-swatch" data-color="#ff7a3d" style="background:#ff7a3d"></div>
+          <div class="color-swatch" data-color="#4ea0ff" style="background:#4ea0ff"></div>
+          <div class="color-swatch" data-color="#b894e8" style="background:#b894e8"></div>
+          <div class="color-swatch" data-color="#888888" style="background:#888888"></div>
+        </div>
+      </div>
+
+      <div class="action-grid">
+        <button class="action-btn" id="ins-duplicate">복제</button>
+        <button class="action-btn" id="ins-center">중앙정렬</button>
+        <button class="action-btn" id="ins-reset-rot">회전초기화</button>
+        <button class="action-btn danger" id="ins-delete">삭제</button>
+      </div>
+    </div>
+  </aside>
+
+  <footer>
+    <div class="stat">개체 <b id="stat-count">0</b></div>
+    <div class="stat">선택 <b id="stat-selected">0</b></div>
+    <div class="stat">모드 <b id="stat-mode">이동</b></div>
+    <div class="stat">스냅 <b id="stat-snap">OFF</b></div>
+    <div style="flex:1;"></div>
+    <div class="stat">한글 조립소 · 오프라인 단일 파일</div>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Inlined Three.js bundle (gzip+base64) -->
+<script src="./three-bundle.min.js"></script>
+
+<!-- Inlined model data -->
+<script src="./models_data.js"></script>
+
+<script>
+(async function bootstrap() {
+  const loadingEl = document.getElementById('loading');
+  const loadingText = document.getElementById('loading-text');
+
+  function showError(title, detail) {
+    if (!loadingEl) return;
+    loadingEl.innerHTML = `
+      <div style="max-width:480px;padding:30px;text-align:left;">
+        <div style="font-size:18px;font-weight:600;color:#c44545;margin-bottom:14px;">
+          ⚠ ${title}
+        </div>
+        <div style="font-size:13px;line-height:1.7;color:#444;">
+          ${detail}
+        </div>
+      </div>
+    `;
+  }
+
+  if (!window.THREE_BUNDLE) {
+    showError(
+      '필요한 파일이 없습니다',
+      `이 <b>index.html</b>은 다음 두 파일과 <b>같은 폴더에 함께</b> 있어야 작동합니다:
+      <ul style="margin:10px 0 10px 20px;">
+        <li><code>three-bundle.min.js</code> (3D 엔진)</li>
+        <li><code>models_data.js</code> (자모 데이터)</li>
+      </ul>
+      <div style="margin-top:14px;padding:12px;background:#fff7e6;border-left:3px solid #c97a1f;">
+        <b>가장 쉬운 방법:</b> 분리형 대신 <b>단일 파일 버전</b>인
+        <code>hangul_assembler.html</code> 하나만 받아서 더블클릭하세요.
+      </div>`
+    );
+    return;
+  }
+  if (!window.MODELS_DATA) {
+    showError(
+      '모델 데이터가 없습니다',
+      `<code>models_data.js</code> 파일을 <code>index.html</code>과 같은 폴더에 두어야 합니다.`
+    );
+    return;
+  }
+
+  try {
+    if (loadingText) loadingText.textContent = '3D 엔진 초기화 중…';
+    await startApp();
+  } catch (err) {
+    showError('초기화 실패', err.message);
+    console.error(err);
+  }
+})();
+
+async function startApp() {
+  const { THREE, OrbitControls, TransformControls, GLTFLoader, OBJExporter } = window.THREE_BUNDLE;
+
+  const loadingText = document.getElementById('loading-text');
+  const loadingProgress = document.getElementById('loading-progress');
+
+  /* ---------- Three.js setup ---------- */
+  const canvas = document.getElementById('canvas');
+  const canvasWrap = canvas.parentElement;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xfbfaf5);
+
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
+  camera.position.set(80, 80, 120);
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setClearColor(0xfbfaf5, 1);
+
+  function resize() {
+    const w = canvasWrap.clientWidth;
+    const h = canvasWrap.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Light grid on white background — just for orientation, doesn't hide anything
+  const grid = new THREE.GridHelper(240, 48, 0xcccccc, 0xeeeeee);
+  grid.position.y = 0;
+  grid.material.transparent = true;
+  grid.material.opacity = 0.5;
+  grid.material.depthWrite = false;
+  scene.add(grid);
+
+  // RGB axis helper
+  const axis = new THREE.AxesHelper(20);
+  axis.position.y = 0.05;
+  scene.add(axis);
+
+  /* ---------- Controls ---------- */
+  const orbit = new OrbitControls(camera, renderer.domElement);
+  orbit.enableDamping = true;
+  orbit.dampingFactor = 0.08;
+  orbit.target.set(0, 10, 0);
+  orbit.minDistance = 20;
+  orbit.maxDistance = 400;
+
+  const tcontrols = new TransformControls(camera, renderer.domElement);
+  tcontrols.size = 0.8;
+  tcontrols.addEventListener('dragging-changed', (e) => orbit.enabled = !e.value);
+  tcontrols.addEventListener('change', () => updateInspector());
+  scene.add(tcontrols);
+
+  /* ---------- Models ---------- */
+  // Each jamo carries an Oh-haeng (five-elements) color by default:
+  //   ㄱ = 木 (wood/green)    ㅏ = 火 (fire/red)
+  //   + = 土 (earth/yellow)   ㅅ = 金 (metal/white)
+  //   ㅣ = 水 (water/black)
+  const MODEL_DEFS = [
+    { key: 'giyeok', glyph: 'ㄱ', num: '01', element: '木', color: '#2da14a' },
+    { key: 'siot',   glyph: 'ㅅ', num: '02', element: '金', color: '#f5efe0' },
+    { key: 'a',      glyph: 'ㅏ', num: '03', element: '火', color: '#d8332b' },
+    { key: 'i',      glyph: 'ㅣ', num: '04', element: '水', color: '#1a1a1a' },
+    { key: 'plus',   glyph: '+',  num: '05', element: '土', color: '#e8c41f' },
+  ];
+
+  const loadedGeometries = {};
+  const gltfLoader = new GLTFLoader();
+
+  function base64ToBytes(b64) {
+    return Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  }
+
+  async function gunzip(bytes) {
+    const stream = new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
+    return await new Response(stream).arrayBuffer();
+  }
+
+  function normalizeGeometry(geo) {
+    geo.computeBoundingBox();
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    const bb = geo.boundingBox;
+    geo.translate(
+      -(bb.min.x + bb.max.x) / 2,
+      -bb.min.y,
+      -(bb.min.z + bb.max.z) / 2
+    );
+    geo.computeBoundingBox();
+    return geo;
+  }
+
+  function mergeGeoms(geos) {
+    let total = 0;
+    for (const g of geos) {
+      const gg = g.index ? g.toNonIndexed() : g;
+      total += gg.attributes.position.count;
+    }
+    const pos = new Float32Array(total * 3);
+    const nor = new Float32Array(total * 3);
+    let off = 0;
+    for (let g of geos) {
+      if (g.index) g = g.toNonIndexed();
+      pos.set(g.attributes.position.array, off * 3);
+      if (g.attributes.normal) nor.set(g.attributes.normal.array, off * 3);
+      off += g.attributes.position.count;
+    }
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    return merged;
+  }
+
+  async function loadOneModel(key, entry) {
+    let bytes = base64ToBytes(entry.content);
+    let buf = bytes.buffer;
+    if (entry.compressed) {
+      buf = await gunzip(bytes);
+    }
+    return await new Promise((resolve, reject) => {
+      gltfLoader.parse(buf, '', (gltf) => {
+        try {
+          const geoms = [];
+          gltf.scene.updateMatrixWorld(true);
+          gltf.scene.traverse(child => {
+            if (child.isMesh && child.geometry?.attributes.position) {
+              const g = child.geometry.clone();
+              g.applyMatrix4(child.matrixWorld);
+              for (const a of Object.keys(g.attributes)) {
+                if (a !== 'position' && a !== 'normal') g.deleteAttribute(a);
+              }
+              geoms.push(g);
+            }
+          });
+          if (!geoms.length) { reject(new Error('no mesh')); return; }
+          let merged = geoms.length === 1 ? geoms[0] : mergeGeoms(geoms);
+          merged.computeBoundingBox();
+          const bb = merged.boundingBox;
+          const ext = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);
+          if (ext > 0 && (ext > 80 || ext < 5)) {
+            const k = 20 / ext;
+            merged.scale(k, k, k);
+          }
+          resolve(normalizeGeometry(merged));
+        } catch (err) { reject(err); }
+      }, reject);
+    });
+  }
+
+  /* ---------- Library UI (cards exist immediately, render disabled until loaded) ---------- */
+  const libraryEl = document.getElementById('library');
+  const cardEls = {};
+  for (const def of MODEL_DEFS) {
+    const card = document.createElement('div');
+    card.className = 'lib-card disabled';
+    // White glyph needs an outline so it stays visible on the off-white background
+    const glyphStyle = def.color.toLowerCase() === '#f5efe0' || def.color.toLowerCase() === '#ffffff'
+      ? `color:${def.color};-webkit-text-stroke:1px #999;`
+      : `color:${def.color};`;
+    card.innerHTML = `
+      <div class="lib-num">${def.num}</div>
+      <div class="lib-element">${def.element}</div>
+      <div class="lib-glyph" style="${glyphStyle}">${def.glyph}</div>
+      <div class="lib-spinner"></div>
+    `;
+    card.addEventListener('click', () => {
+      if (card.classList.contains('disabled')) {
+        showToast('잠시만 기다려 주세요…');
+        return;
+      }
+      const obj = createSceneObject(def.key);
+      if (obj) {
+        selectOnly(obj.id);
+        showToast(def.glyph + ' (' + def.element + ') 추가됨');
+      }
+    });
+    cardEls[def.key] = card;
+    libraryEl.appendChild(card);
+  }
+
+  /* ---------- Load all models in parallel; enable cards as each is ready ---------- */
+  loadingText.textContent = '자모 로딩 중…';
+  loadingProgress.textContent = `0 / ${MODEL_DEFS.length}`;
+  let firstReady = false;
+  let done = 0;
+
+  const loadTasks = MODEL_DEFS.map(async (def) => {
+    const entry = window.MODELS_DATA[def.key];
+    if (!entry) return;
+    try {
+      const geo = await loadOneModel(def.key, entry);
+      loadedGeometries[def.key] = geo;
+      cardEls[def.key].classList.remove('disabled');
+    } catch (err) {
+      console.error('Failed:', def.key, err);
+    } finally {
+      done++;
+      loadingProgress.textContent = `${done} / ${MODEL_DEFS.length}`;
+      if (!firstReady) {
+        firstReady = true;
+        const overlay = document.getElementById('loading');
+        overlay.classList.add('hidden');
+        setTimeout(() => overlay.remove(), 400);
+      }
+    }
+  });
+
+  // Don't await — let it run in background, UI is already usable
+  Promise.all(loadTasks);
+
+  /* ---------- Scene management ---------- */
+  const sceneObjects = [];
+  let nextId = 1;
+  let selectedIds = new Set();
+  const DEFAULT_COLOR = '#e8d9b0'; // fallback only; per-jamo color is preferred
+
+  function createSceneObject(key, position = null) {
+    const geo = loadedGeometries[key];
+    if (!geo) return null;
+    const def = MODEL_DEFS.find(d => d.key === key);
+    const initialColor = (def && def.color) || DEFAULT_COLOR;
+    const mat = new THREE.MeshStandardMaterial({
+      color: initialColor,
+      roughness: 0.65,
+      metalness: 0.05,
+      side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    if (position) mesh.position.copy(position);
+    else mesh.position.set((Math.random() - 0.5) * 30, 0, (Math.random() - 0.5) * 30);
+    scene.add(mesh);
+    const obj = {
+      id: nextId++, mesh, key, color: initialColor,
+      glyph: def.glyph
+    };
+    mesh.userData.id = obj.id;
+    sceneObjects.push(obj);
+    refreshObjectList();
+    updateStats();
+    return obj;
+  }
+
+  // Lighting — soft warm tone, equally lit above and below y=0.
+  const hemi = new THREE.HemisphereLight(0xfff5e0, 0xddd5c5, 0.85);
+  scene.add(hemi);
+  const dir1 = new THREE.DirectionalLight(0xffffff, 0.5);
+  dir1.position.set(50, 100, 50);
+  scene.add(dir1);
+  const dir2 = new THREE.DirectionalLight(0xffffff, 0.5);
+  dir2.position.set(-50, -100, -50);
+  scene.add(dir2);
+
+  function deleteObject(id) {
+    const i = sceneObjects.findIndex(o => o.id === id);
+    if (i < 0) return;
+    const o = sceneObjects[i];
+    if (tcontrols.object === o.mesh) tcontrols.detach();
+    scene.remove(o.mesh);
+    o.mesh.material.dispose();
+    sceneObjects.splice(i, 1);
+    selectedIds.delete(id);
+    refreshSelection();
+    refreshObjectList();
+    updateStats();
+  }
+
+  function duplicateObject(id) {
+    const obj = sceneObjects.find(o => o.id === id);
+    if (!obj) return null;
+    const p = obj.mesh.position.clone();
+    p.x += 8;
+    const n = createSceneObject(obj.key, p);
+    if (n) {
+      n.mesh.rotation.copy(obj.mesh.rotation);
+      n.mesh.scale.copy(obj.mesh.scale);
+      setColor(n, obj.color);
+    }
+    return n;
+  }
+
+  function setColor(obj, color) {
+    obj.color = color;
+    obj.mesh.material.color.set(color);
+  }
+
+  /* ---------- Selection ---------- */
+  function selectOnly(id) {
+    selectedIds.clear();
+    if (id != null) selectedIds.add(id);
+    refreshSelection();
+  }
+  function toggleSelection(id) {
+    if (selectedIds.has(id)) selectedIds.delete(id);
+    else selectedIds.add(id);
+    refreshSelection();
+  }
+  function refreshSelection() {
+    if (selectedIds.size === 0) tcontrols.detach();
+    else {
+      const last = [...selectedIds].pop();
+      const o = sceneObjects.find(x => x.id === last);
+      if (o) tcontrols.attach(o.mesh);
+    }
+    for (const o of sceneObjects) {
+      if (selectedIds.has(o.id)) {
+        o.mesh.material.emissive = new THREE.Color('#ffa040');
+        o.mesh.material.emissiveIntensity = 0.4;
+      } else {
+        if (o.mesh.material.emissive) o.mesh.material.emissive.set('#000');
+        o.mesh.material.emissiveIntensity = 0;
+      }
+    }
+    refreshObjectList();
+    updateInspector();
+    updateStats();
+  }
+
+  /* ---------- Raycast click ---------- */
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let pdown = null;
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    pdown = { x: e.clientX, y: e.clientY };
+  });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (!pdown) return;
+    const dx = e.clientX - pdown.x, dy = e.clientY - pdown.y;
+    pdown = null;
+    if (Math.hypot(dx, dy) > 4) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(sceneObjects.map(o => o.mesh), false);
+    if (hits.length) {
+      const id = hits[0].object.userData.id;
+      if (e.shiftKey) toggleSelection(id);
+      else selectOnly(id);
+    } else if (!e.shiftKey) selectOnly(null);
+  });
+
+  /* ---------- Mode ---------- */
+  let snap = false;
+  function setMode(m) {
+    tcontrols.setMode(m);
+    document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+    document.getElementById('stat-mode').textContent = { translate: '이동', rotate: '회전', scale: '크기' }[m];
+  }
+  function applySnap() {
+    if (snap) {
+      tcontrols.setTranslationSnap(1);
+      tcontrols.setRotationSnap(THREE.MathUtils.degToRad(15));
+      tcontrols.setScaleSnap(0.1);
+    } else {
+      tcontrols.setTranslationSnap(null);
+      tcontrols.setRotationSnap(null);
+      tcontrols.setScaleSnap(null);
+    }
+    document.getElementById('stat-snap').textContent = snap ? 'ON' : 'OFF';
+    document.getElementById('btn-snap').classList.toggle('active', snap);
+  }
+
+  /* ---------- Object list UI ---------- */
+  function refreshObjectList() {
+    const el = document.getElementById('obj-list');
+    el.innerHTML = '';
+    if (!sceneObjects.length) {
+      el.innerHTML = '<div class="empty-list">자모를 추가하세요</div>';
+      return;
+    }
+    for (const o of sceneObjects) {
+      const it = document.createElement('div');
+      it.className = 'obj-item' + (selectedIds.has(o.id) ? ' selected' : '');
+      it.innerHTML = `
+        <div class="obj-glyph">${o.glyph}</div>
+        <div class="obj-id">#${String(o.id).padStart(3, '0')}</div>
+        <button class="obj-del">✕</button>
+      `;
+      it.addEventListener('click', (e) => {
+        if (e.target.classList.contains('obj-del')) return;
+        if (e.shiftKey) toggleSelection(o.id);
+        else selectOnly(o.id);
+      });
+      it.querySelector('.obj-del').addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteObject(o.id);
+      });
+      el.appendChild(it);
+    }
+  }
+
+  /* ---------- Inspector ---------- */
+  const inspEl = document.getElementById('inspector');
+  function updateInspector() {
+    if (selectedIds.size === 0) { inspEl.style.display = 'none'; return; }
+    inspEl.style.display = 'block';
+    const last = [...selectedIds].pop();
+    const o = sceneObjects.find(x => x.id === last);
+    if (!o) return;
+    document.querySelector('[data-prop="px"]').value = o.mesh.position.x.toFixed(2);
+    document.querySelector('[data-prop="py"]').value = o.mesh.position.y.toFixed(2);
+    document.querySelector('[data-prop="pz"]').value = o.mesh.position.z.toFixed(2);
+    document.querySelector('[data-prop="su"]').value = o.mesh.scale.x.toFixed(2);
+    syncRot('x', THREE.MathUtils.radToDeg(o.mesh.rotation.x));
+    syncRot('y', THREE.MathUtils.radToDeg(o.mesh.rotation.y));
+    syncRot('z', THREE.MathUtils.radToDeg(o.mesh.rotation.z));
+    document.querySelectorAll('.color-swatch').forEach(s => {
+      s.classList.toggle('active', s.dataset.color.toLowerCase() === o.color.toLowerCase());
+    });
+  }
+  function syncRot(axis, deg) {
+    const sliderDeg = ((deg + 180) % 360 + 360) % 360 - 180;
+    const sl = document.querySelector(`.rotate-slider[data-axis="${axis}"]`);
+    const nm = document.querySelector(`.rotate-value[data-axis="${axis}"]`);
+    if (sl && document.activeElement !== sl) sl.value = sliderDeg.toFixed(0);
+    if (nm && document.activeElement !== nm) nm.value = deg.toFixed(1);
+  }
+
+  document.querySelectorAll('.insp-input').forEach(inp => {
+    inp.addEventListener('input', () => {
+      if (!selectedIds.size) return;
+      const last = [...selectedIds].pop();
+      const o = sceneObjects.find(x => x.id === last);
+      if (!o) return;
+      const v = parseFloat(inp.value);
+      if (isNaN(v)) return;
+      const p = inp.dataset.prop;
+      if (p === 'px') o.mesh.position.x = v;
+      if (p === 'py') o.mesh.position.y = v;
+      if (p === 'pz') o.mesh.position.z = v;
+      if (p === 'su') o.mesh.scale.setScalar(Math.max(0.05, v));
+    });
+  });
+
+  function setAxisRot(axis, deg) {
+    const r = THREE.MathUtils.degToRad(deg);
+    for (const id of selectedIds) {
+      const o = sceneObjects.find(x => x.id === id);
+      if (!o) continue;
+      if (axis === 'x') o.mesh.rotation.x = r;
+      if (axis === 'y') o.mesh.rotation.y = r;
+      if (axis === 'z') o.mesh.rotation.z = r;
+    }
+  }
+  function rotateDelta(dx, dy, dz) {
+    const rx = THREE.MathUtils.degToRad(dx), ry = THREE.MathUtils.degToRad(dy), rz = THREE.MathUtils.degToRad(dz);
+    for (const id of selectedIds) {
+      const o = sceneObjects.find(x => x.id === id);
+      if (!o) continue;
+      if (rx) o.mesh.rotateX(rx);
+      if (ry) o.mesh.rotateY(ry);
+      if (rz) o.mesh.rotateZ(rz);
+    }
+  }
+  document.querySelectorAll('.rotate-slider').forEach(sl => {
+    sl.addEventListener('input', () => {
+      const axis = sl.dataset.axis;
+      const deg = parseFloat(sl.value);
+      if (isNaN(deg)) return;
+      setAxisRot(axis, deg);
+      const nm = document.querySelector(`.rotate-value[data-axis="${axis}"]`);
+      if (nm) nm.value = deg.toFixed(1);
+    });
+  });
+  document.querySelectorAll('.rotate-value').forEach(nm => {
+    nm.addEventListener('input', () => {
+      const axis = nm.dataset.axis;
+      const deg = parseFloat(nm.value);
+      if (isNaN(deg)) return;
+      setAxisRot(axis, deg);
+      const sl = document.querySelector(`.rotate-slider[data-axis="${axis}"]`);
+      const c = ((deg + 180) % 360 + 360) % 360 - 180;
+      if (sl) sl.value = c.toFixed(0);
+    });
+  });
+  document.querySelectorAll('.quick-rot-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      const [ax, d] = b.dataset.quick.split(',');
+      const v = parseFloat(d);
+      if (!selectedIds.size) { showToast('먼저 개체 선택'); return; }
+      if (ax === 'x') rotateDelta(v, 0, 0);
+      if (ax === 'y') rotateDelta(0, v, 0);
+      if (ax === 'z') rotateDelta(0, 0, v);
+      updateInspector();
+    });
+  });
+
+  document.querySelectorAll('.color-swatch').forEach(s => {
+    s.addEventListener('click', () => {
+      const c = s.dataset.color;
+      for (const id of selectedIds) {
+        const o = sceneObjects.find(x => x.id === id);
+        if (o) setColor(o, c);
+      }
+      refreshSelection();
+    });
+  });
+
+  document.getElementById('ins-duplicate').addEventListener('click', () => duplicateSelected());
+  document.getElementById('ins-delete').addEventListener('click', () => deleteSelected());
+  document.getElementById('ins-center').addEventListener('click', () => {
+    for (const id of selectedIds) {
+      const o = sceneObjects.find(x => x.id === id);
+      if (o) o.mesh.position.set(0, o.mesh.position.y, 0);
+    }
+    updateInspector();
+  });
+  document.getElementById('ins-reset-rot').addEventListener('click', () => {
+    for (const id of selectedIds) {
+      const o = sceneObjects.find(x => x.id === id);
+      if (o) o.mesh.rotation.set(0, 0, 0);
+    }
+    updateInspector();
+  });
+
+  function duplicateSelected() {
+    const ids = [...selectedIds];
+    if (!ids.length) return;
+    selectedIds.clear();
+    for (const id of ids) {
+      const n = duplicateObject(id);
+      if (n) selectedIds.add(n.id);
+    }
+    refreshSelection();
+  }
+  function deleteSelected() {
+    [...selectedIds].forEach(id => deleteObject(id));
+  }
+
+  /* ---------- Toolbar ---------- */
+  document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  document.getElementById('btn-duplicate').addEventListener('click', duplicateSelected);
+  document.getElementById('btn-delete').addEventListener('click', deleteSelected);
+  document.getElementById('btn-snap').addEventListener('click', () => { snap = !snap; applySnap(); });
+  document.getElementById('btn-clear').addEventListener('click', () => {
+    if (!sceneObjects.length) return;
+    if (!confirm('모든 개체를 삭제하시겠습니까?')) return;
+    [...sceneObjects].forEach(o => deleteObject(o.id));
+  });
+  document.getElementById('btn-rot-y-cw').addEventListener('click', () => {
+    if (!selectedIds.size) { showToast('먼저 개체 선택'); return; }
+    rotateDelta(0, 90, 0); updateInspector();
+  });
+  document.getElementById('btn-rot-y-ccw').addEventListener('click', () => {
+    if (!selectedIds.size) { showToast('먼저 개체 선택'); return; }
+    rotateDelta(0, -90, 0); updateInspector();
+  });
+
+  /* ---------- Camera presets ---------- */
+  function fly(p, t) {
+    const sp = camera.position.clone(), st = orbit.target.clone();
+    const t0 = performance.now();
+    function step() {
+      const k = Math.min(1, (performance.now() - t0) / 500);
+      const e = 1 - Math.pow(1 - k, 3);
+      camera.position.lerpVectors(sp, p, e);
+      orbit.target.lerpVectors(st, t, e);
+      orbit.update();
+      if (k < 1) requestAnimationFrame(step);
+    }
+    step();
+  }
+  document.getElementById('cam-front').addEventListener('click', () => fly(new THREE.Vector3(0, 30, 150), new THREE.Vector3(0, 10, 0)));
+  document.getElementById('cam-top').addEventListener('click', () => fly(new THREE.Vector3(0, 200, 0.1), new THREE.Vector3(0, 0, 0)));
+  document.getElementById('cam-side').addEventListener('click', () => fly(new THREE.Vector3(150, 30, 0), new THREE.Vector3(0, 10, 0)));
+  document.getElementById('cam-iso').addEventListener('click', () => fly(new THREE.Vector3(80, 80, 120), new THREE.Vector3(0, 10, 0)));
+  document.getElementById('cam-below').addEventListener('click', () => fly(new THREE.Vector3(80, -80, 120), new THREE.Vector3(0, 0, 0)));
+  document.getElementById('cam-fit').addEventListener('click', () => {
+    if (!sceneObjects.length) { fly(new THREE.Vector3(80, 80, 120), new THREE.Vector3(0, 10, 0)); return; }
+    const box = new THREE.Box3();
+    for (const o of sceneObjects) box.union(new THREE.Box3().setFromObject(o.mesh));
+    const sz = new THREE.Vector3(), c = new THREE.Vector3();
+    box.getSize(sz); box.getCenter(c);
+    const md = Math.max(sz.x, sz.y, sz.z);
+    const fov = camera.fov * Math.PI / 180;
+    const d = Math.abs(md / Math.sin(fov / 2)) * 0.8 + 30;
+    const dir = new THREE.Vector3(0.6, 0.5, 1).normalize();
+    fly(c.clone().addScaledVector(dir, d), c);
+  });
+
+  /* ---------- Export OBJ ---------- */
+  document.getElementById('btn-export').addEventListener('click', () => {
+    if (!sceneObjects.length) { showToast('내보낼 개체 없음'); return; }
+    const g = new THREE.Group();
+    for (const o of sceneObjects) {
+      const m = new THREE.Mesh(o.mesh.geometry, o.mesh.material);
+      m.position.copy(o.mesh.position);
+      m.rotation.copy(o.mesh.rotation);
+      m.scale.copy(o.mesh.scale);
+      m.name = `${o.key}_${o.id}`;
+      g.add(m);
+    }
+    const data = new OBJExporter().parse(g);
+    const blob = new Blob([data], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `assembly_${Date.now()}.obj`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('OBJ 다운로드');
+  });
+
+  /* ---------- Keyboard ---------- */
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'w' || e.key === 'W') setMode('translate');
+    else if (e.key === 'e' || e.key === 'E') setMode('rotate');
+    else if (e.key === 'r' || e.key === 'R') setMode('scale');
+    else if (e.key === 'g' || e.key === 'G') { snap = !snap; applySnap(); }
+    else if (e.key === '[') { if (selectedIds.size) { rotateDelta(0, -90, 0); updateInspector(); } }
+    else if (e.key === ']') { if (selectedIds.size) { rotateDelta(0, 90, 0); updateInspector(); } }
+    else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
+    else if ((e.key === 'd' || e.key === 'D') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); duplicateSelected(); }
+    else if (e.key === 'Escape') selectOnly(null);
+  });
+
+  /* ---------- Toast ---------- */
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+  window.showToast = showToast;
+
+  function updateStats() {
+    document.getElementById('stat-count').textContent = sceneObjects.length;
+    document.getElementById('stat-selected').textContent = selectedIds.size;
+  }
+
+  /* ---------- Animate loop ---------- */
+  function animate() {
+    requestAnimationFrame(animate);
+    orbit.update();
+    renderer.render(scene, camera);
+  }
+  animate();
+}
+</script>
+
+</body>
+</html>
